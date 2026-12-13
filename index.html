@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>사운드 방향 훈련</title>
+<meta name="description" content="헤드폰을 끼고 360도 어딘가에서 나는 발소리 쪽으로 시점을 돌려 맞히는 FPS 사운드 방향 훈련장">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion (game), focused and quiet
+   IDEA a night training range: you stand in the middle of a ring of posts, the only cue is sound
+   PICTURE the live first-person 3D range, full screen, with a compass strip like an FPS HUD
+   COLOUR fixed night world: deep green-black ground, pale ink, coral = true sound, sky blue = your guess
+   TYPE Chakra Petch for numbers + Noto Sans KR for Korean
+   LAYOUT one screen: 3D view fills it, slim HUD top, compass bottom, cards float centre; phone adds big buttons */
+:root{color-scheme:dark;--bg:#08110f;--panel:rgba(10,22,19,.86);--line:rgba(200,235,222,.18);--ink:#e9f3ee;--dim:#9fb5ac;--hit:#ff6a55;--you:#7cd3ff;--ok:#5fe0a0}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.num{font-family:"Chakra Petch","Noto Sans KR",monospace;font-variant-numeric:tabular-nums}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(4vw,16px,env(safe-area-inset-right,0px)) 12px max(4vw,16px,env(safe-area-inset-left,0px));pointer-events:none;background:linear-gradient(rgba(8,17,15,.8),rgba(8,17,15,0))}
+.hud h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+.stats{display:flex;gap:18px;font-size:14px;color:var(--dim)}
+.stats b{display:block;color:var(--ink);font-size:20px;line-height:1.1}
+.cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none}
+.cross::before,.cross::after{content:"";position:absolute;background:var(--ink);opacity:.85}
+.cross::before{left:10px;top:0;width:2px;height:22px}
+.cross::after{top:10px;left:0;height:2px;width:22px}
+.status{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;color:var(--dim);pointer-events:none;white-space:nowrap}
+.timer{position:fixed;left:50%;top:calc(50% + 66px);width:160px;height:4px;margin-left:-80px;background:var(--line);border-radius:2px;overflow:hidden;pointer-events:none}
+.timer i{display:block;height:100%;width:100%;background:var(--hit)}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:10px max(4vw,16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;gap:10px;justify-items:center;background:linear-gradient(rgba(8,17,15,0),rgba(8,17,15,.85))}
+.compass{position:relative;width:min(560px,100%);height:34px;overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.strip{position:absolute;top:0;left:0;height:100%;will-change:transform}
+.tick{position:absolute;bottom:0;width:1px;height:7px;background:var(--dim)}
+.tick.big{height:12px;background:var(--ink)}
+.lbl{position:absolute;top:2px;transform:translateX(-50%);font-size:13px;color:var(--ink);font-weight:700}
+.needle{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--you)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;font-weight:700;font-size:16px;min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:rgba(233,243,238,.08);color:var(--ink);cursor:pointer}
+button:hover{background:rgba(233,243,238,.16)}
+button:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button.main{background:var(--ink);color:#08110f;border-color:var(--ink)}
+button.main:hover{background:#fff}
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 140px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card h2{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+.card p{margin:0 0 14px;color:var(--dim)}
+.card ul{margin:0 0 18px;padding-left:20px;color:var(--dim)}
+.card li{margin-bottom:4px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.seg label{position:relative;display:block;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){border-color:var(--you);background:rgba(124,211,255,.12)}
+.seg label:has(input:focus-visible){outline:2px solid var(--you);outline-offset:2px}
+.seg b{display:block;font-size:16px}
+.seg span{display:block;font-size:13px;color:var(--dim);line-height:1.35}
+.row{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:15px}
+.row label{white-space:nowrap}
+.row input[type=range]{flex:1;accent-color:var(--you);height:28px}
+.big{font-size:56px;line-height:1;font-weight:700}
+.grade{font-size:18px;font-weight:700;margin-left:8px}
+.reveal{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);transform:translateX(-50%);display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px}
+.reveal svg{width:110px;height:110px;display:block}
+.reveal p{margin:4px 0 0;font-size:15px}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:6px 0 16px}
+.sum div{font-size:13px;color:var(--dim)}
+.sum b{display:block;font-size:26px;color:var(--ink);line-height:1.15}
+.radar{width:100%;max-width:280px;display:block;margin:0 auto 8px}
+.key{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--dim);margin-bottom:16px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.hint{font-size:13px;color:var(--dim)}
+@media(max-width:600px){.hud h1{font-size:16px}.stats{gap:12px}.stats b{font-size:17px}.card h2{font-size:26px}.big{font-size:44px}.reveal{grid-template-columns:1fr;justify-items:center;text-align:center}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<header class="hud">
+  <h1>사운드 방향 훈련</h1>
+  <div class="stats">
+    <span>난이도<b id="sMode">보통</b></span>
+    <span>라운드<b class="num" id="sRound">0/10</b></span>
+    <span>평균 오차<b class="num" id="sAvg">–</b></span>
+    <span id="scoreWrap" hidden>점수<b class="num" id="sScore">0</b></span>
+  </div>
+</header>
+<div class="cross"></div>
+<div class="status" id="status"></div>
+<div class="timer" id="timer" hidden><i id="timerFill"></i></div>
+<footer class="bottom">
+  <div class="compass"><div class="strip" id="strip"></div><div class="needle"></div></div>
+  <div class="btns" id="playBtns" hidden>
+    <button id="bReplay">다시 듣기</button>
+    <button class="main" id="bAnswer">이 방향이다</button>
+  </div>
+</footer>
+
+<section class="card" id="intro">
+  <h2>소리 나는 쪽으로 고개를 돌려요</h2>
+  <p>나를 중심으로 360도 어딘가에서 발소리가 들려요. 그쪽으로 시점을 돌리고 클릭하면 몇 도 틀렸는지 보여 줘요.</p>
+  <ul>
+    <li><b>헤드폰을 꼭 써 주세요.</b> 스피커로는 방향이 잘 안 느껴져요.</li>
+    <li>마우스로 시점 회전, 클릭 또는 Space로 정답 확정</li>
+    <li>A·D 또는 ←·→ 키로도 돌 수 있어요. 휴대폰은 화면을 드래그하세요.</li>
+    <li>R: 다시 듣기(쉬움만) · Esc: 마우스 풀기</li>
+  </ul>
+  <div class="seg" role="radiogroup" aria-label="난이도">
+    <label><input type="radio" name="mode" value="easy"><b>쉬움</b><span>발소리 6번, 다시 듣기 가능</span></label>
+    <label><input type="radio" name="mode" value="normal" checked><b>보통</b><span>새는 소리 1~2번</span></label>
+    <label><input type="radio" name="mode" value="hard"><b>어려움</b><span>1번, 1.5초 안에 반응, 점수</span></label>
+  </div>
+  <div class="row"><label for="sens">마우스 감도</label><input type="range" id="sens" min="0.03" max="0.5" step="0.01" value="0.15"><span class="num" id="sensV">0.15</span></div>
+  <div class="row"><label for="rounds">라운드 수</label><input type="range" id="rounds" min="5" max="20" step="1" value="10"><span class="num" id="roundsV">10</span></div>
+  <button class="main" id="bStart" style="width:100%">시작하기</button>
+</section>
+
+<section class="card reveal" id="reveal" hidden>
+  <svg id="miniRadar" viewBox="-60 -60 120 120"></svg>
+  <div>
+    <div><span class="big num" id="rErr">0°</span><span class="grade" id="rGrade"></span></div>
+    <p id="rText"></p>
+    <p class="hint">클릭 또는 Space로 다음 라운드</p>
+  </div>
+</section>
+
+<section class="card" id="done" hidden>
+  <h2 id="dTitle">결과</h2>
+  <svg class="radar" id="bigRadar" viewBox="-160 -135 320 270"></svg>
+  <div class="key"><span><i style="background:var(--hit)"></i>실제 소리</span><span><i style="background:var(--you)"></i>내가 고른 방향</span></div>
+  <div class="sum">
+    <div>평균 오차<b class="num" id="dAvg"></b></div>
+    <div>가장 정확<b class="num" id="dBest"></b></div>
+    <div>앞뒤 헷갈림<b class="num" id="dFB"></b></div>
+    <div>평균 반응 시간<b class="num" id="dTime"></b></div>
+  </div>
+  <p id="dTip"></p>
+  <button class="main" id="bAgain" style="width:100%">다시 하기</button>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const D2R = Math.PI / 180;
+const norm = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
+const dirWord = r => ['앞','오른쪽 앞','오른쪽','오른쪽 뒤','뒤','왼쪽 뒤','왼쪽','왼쪽 앞'][Math.round(((r % 360) + 360) % 360 / 45) % 8];
+const MODE = { easy: '쉬움', normal: '보통', hard: '어려움' }, LIMIT = 1.5;
+const grade = e => e < 10 ? ['정확', 'var(--ok)'] : e < 25 ? ['근접', 'var(--you)'] : e < 60 ? ['방향만 맞음', '#f2c36b'] : ['빗나감', 'var(--hit)'];
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('sdt') || '{}'); } catch (e) {}
+const S = { sens: saved.sens || 0.15, total: 10, heading: 0, state: 'intro', round: 0, results: [], target: 0, startH: 0, t0: 0, dist: 8, replays: 0 };
+$('sens').value = S.sens; $('sensV').textContent = (+S.sens).toFixed(2);
+
+/* ---------- 3D range ---------- */
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b1714');
+scene.fog = new THREE.Fog('#0b1714', 22, 90);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
+camera.position.set(0, 1.7, 0);
+camera.rotation.order = 'YXZ';
+scene.add(new THREE.HemisphereLight('#bfe8da', '#0a1411', 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', 0.5); sun.position.set(6, 10, 4); scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 96), new THREE.MeshLambertMaterial({ color: '#13241f' }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+for (const r of [4, 8, 12]) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.03, r + 0.03, 128), new THREE.MeshBasicMaterial({ color: '#2f4d43' }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; scene.add(ring);
+}
+const pts = [];
+for (let a = 0; a < 360; a += 45) pts.push(new THREE.Vector3(Math.sin(a * D2R) * 1.2, 0.02, -Math.cos(a * D2R) * 1.2), new THREE.Vector3(Math.sin(a * D2R) * 14, 0.02, -Math.cos(a * D2R) * 14));
+scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#2f4d43' })));
+
+const postGeo = new THREE.BoxGeometry(0.7, 3.2, 0.7);
+for (let a = 0; a < 360; a += 45) {
+  const m = new THREE.Mesh(postGeo, new THREE.MeshLambertMaterial({ color: a === 0 ? '#d9e8e1' : a % 90 === 0 ? '#6f8f84' : '#4a6a5f' }));
+  m.position.set(Math.sin(a * D2R) * 15, 1.6, -Math.cos(a * D2R) * 15); scene.add(m);
+}
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+for (let i = 0; i < 70; i++) {
+  const a = rnd() * Math.PI * 2, r = 18 + rnd() * 26, s = 0.4 + rnd() * 1.6;
+  const m = new THREE.Mesh(rockGeo, new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(0.43, 0.18, 0.1 + rnd() * 0.08) }));
+  m.position.set(Math.sin(a) * r, s * 0.4, Math.cos(a) * r); m.scale.set(s, s * (0.6 + rnd()), s); m.rotation.y = rnd() * 6; scene.add(m);
+}
+
+/* landmarks: each direction gets its own recognisable thing */
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+const basic = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
+const mesh = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
+function place(obj, deg, r) { obj.position.set(Math.sin(deg * D2R) * r, 0, -Math.cos(deg * D2R) * r); obj.rotation.y = -deg * D2R; scene.add(obj); return obj; }
+
+// N: radio tower with blinking light
+const tower = new THREE.Group();
+tower.add(mesh(new THREE.CylinderGeometry(0.25, 1.8, 20, 4, 6), new THREE.MeshBasicMaterial({ color: '#8fb3a6', wireframe: true }), 0, 10, 0));
+const towerLight = mesh(new THREE.SphereGeometry(0.45, 12, 8), basic('#ff3b30'), 0, 20.3, 0);
+tower.add(towerLight); place(tower, 0, 30);
+
+// E: building with lit windows
+const bld = new THREE.Group();
+bld.add(mesh(new THREE.BoxGeometry(12, 9, 6), lam('#33473f'), 0, 4.5, 0));
+bld.add(mesh(new THREE.BoxGeometry(5, 3, 5), lam('#2a3c35'), -3, 10.5, 0));
+const winGeo = new THREE.PlaneGeometry(0.9, 1.1);
+for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+  const lit = rnd() > 0.45;
+  bld.add(mesh(winGeo, basic(lit ? '#ffd27a' : '#1a2622'), -4.5 + col * 1.8, 2 + row * 2.4, 3.02));
+}
+place(bld, 90, 30);
+
+// S: pine forest
+const forest = new THREE.Group();
+for (let i = 0; i < 11; i++) {
+  const x = (rnd() - 0.5) * 14, z = (rnd() - 0.5) * 6, h = 4 + rnd() * 5;
+  forest.add(mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4, 6), lam('#4a3626'), x, 0.7, z));
+  forest.add(mesh(new THREE.ConeGeometry(1 + h * 0.22, h, 7), lam(i % 2 ? '#2e6a4c' : '#357a56'), x, 1.2 + h / 2, z));
+}
+place(forest, 180, 28);
+
+// W: stacked shipping containers
+const yard = new THREE.Group();
+const cGeo = new THREE.BoxGeometry(6, 2.6, 2.5);
+[['#c8643b', -3.2, 1.3, 0], ['#3b6fc8', 3.2, 1.3, 0], ['#c9a23c', 0, 3.9, 0], ['#7a4fb0', 3.2, 1.3, -2.8]].forEach(([c, x, y, z]) => yard.add(mesh(cGeo, lam(c), x, y, z)));
+place(yard, 270, 27);
+
+// NE: water tower
+const wt = new THREE.Group();
+for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) wt.add(mesh(new THREE.BoxGeometry(0.25, 8, 0.25), lam('#6d7f78'), x, 4, z));
+wt.add(mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.4, 20), lam('#8a9a8f'), 0, 9.6, 0));
+wt.add(mesh(new THREE.ConeGeometry(2.9, 1.4, 20), lam('#6d7f78'), 0, 12, 0));
+place(wt, 45, 32);
+
+// SE: broken wall
+const wall = new THREE.Group();
+[3.5, 5, 2.2, 4.2, 1.4, 3].forEach((h, i) => wall.add(mesh(new THREE.BoxGeometry(2, h, 0.8), lam('#5b625d'), -5 + i * 2.05, h / 2, 0)));
+place(wall, 135, 24);
+
+// SW: crate stack
+const crates = new THREE.Group();
+const crGeo = new THREE.BoxGeometry(1.6, 1.6, 1.6);
+[[0, 0.8, 0], [1.7, 0.8, 0.3], [0.8, 2.4, 0.1], [-1.6, 0.8, -0.4]].forEach(([x, y, z]) => crates.add(mesh(crGeo, lam('#9a7548'), x, y, z)));
+place(crates, 225, 22);
+
+// NW: street lamp
+const lamp = new THREE.Group();
+lamp.add(mesh(new THREE.CylinderGeometry(0.15, 0.2, 7, 8), lam('#3e4a46'), 0, 3.5, 0));
+lamp.add(mesh(new THREE.BoxGeometry(1.6, 0.2, 0.3), lam('#3e4a46'), 0.7, 7, 0));
+lamp.add(mesh(new THREE.SphereGeometry(0.35, 10, 8), basic('#fff1b8'), 1.3, 6.75, 0));
+place(lamp, 315, 22);
+
+// distant mountains, moon and stars (no fog, always visible)
+for (let i = 0; i < 64; i++) {
+  const a = i * 5.625 + rnd() * 4, h = 8 + rnd() * 22, r = 6 + rnd() * 10;
+  const m = mesh(new THREE.ConeGeometry(r, h, 5), basic(i % 3 ? '#14291f' : '#1a3328'), 0, h / 2, 0);
+  m.position.x = Math.sin(a * D2R) * 120; m.position.z = -Math.cos(a * D2R) * 120; m.rotation.y = rnd() * 3; scene.add(m);
+}
+const moon = mesh(new THREE.SphereGeometry(6, 24, 16), basic('#f1ecd4'), Math.sin(60 * D2R) * 150, 55, -Math.cos(60 * D2R) * 150); scene.add(moon);
+const starPos = [];
+for (let i = 0; i < 500; i++) { const a = rnd() * Math.PI * 2, e = 0.15 + rnd() * 1.3; starPos.push(Math.cos(e) * Math.sin(a) * 170, Math.sin(e) * 170, Math.cos(e) * Math.cos(a) * 170); }
+const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cfe3da', size: 1.6, sizeAttenuation: false, fog: false })));
+
+// direction letters floating above the posts
+function letter(t, deg) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = deg === 0 ? '#ff8a78' : '#e9f3ee'; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 64, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), fog: false, transparent: true }));
+  sp.scale.set(2.4, 1.2, 1); sp.position.set(Math.sin(deg * D2R) * 15, 4.2, -Math.cos(deg * D2R) * 15); scene.add(sp);
+}
+Object.entries({ 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }).forEach(([d, t]) => letter(t, +d));
+
+const targetMark = new THREE.Group();
+targetMark.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.6, 24), new THREE.MeshBasicMaterial({ color: '#ff6a55' })));
+targetMark.children[0].position.y = 1.3;
+const tRing = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.9, 40), new THREE.MeshBasicMaterial({ color: '#ff6a55', side: THREE.DoubleSide }));
+tRing.rotation.x = -Math.PI / 2; tRing.position.y = 0.03; targetMark.add(tRing);
+targetMark.visible = false; scene.add(targetMark);
+const ansLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(0, 0.05, -12)]), new THREE.LineBasicMaterial({ color: '#7cd3ff' }));
+ansLine.visible = false; scene.add(ansLine);
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* ---------- compass ---------- */
+const PX = 3, strip = $('strip');
+strip.style.width = 360 * 3 * PX + 'px';
+const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+let html = '';
+for (let d = 0; d < 360 * 3; d += 15) {
+  const a = d % 360, x = d * PX;
+  html += `<span class="tick${a % 45 === 0 ? ' big' : ''}" style="left:${x}px"></span>`;
+  if (a % 45 === 0) html += `<span class="lbl num" style="left:${x}px">${names[a]}</span>`;
+}
+strip.innerHTML = html;
+
+/* ---------- audio ---------- */
+let ctx, master, noise, panner;
+function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const ch = noise.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+}
+function setListener() {
+  if (!ctx) return;
+  const L = ctx.listener, fx = Math.sin(S.heading * D2R), fz = -Math.cos(S.heading * D2R);
+  if (L.forwardX) { L.forwardX.value = fx; L.forwardY.value = 0; L.forwardZ.value = fz; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+  else L.setOrientation(fx, 0, fz, 0, 1, 0);
+}
+function footstep(t, vol) {
+  const src = ctx.createBufferSource(); src.buffer = noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900 + Math.random() * 900; bp.Q.value = 0.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+  g.gain.setValueAtTime(0.0001, t + 0.1); g.gain.linearRampToValueAtTime(vol * 0.55, t + 0.11); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+  src.connect(bp).connect(g).connect(panner); src.start(t, Math.random() * 0.5, 0.2);
+  const o = ctx.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.09);
+  const g2 = ctx.createGain(); g2.gain.setValueAtTime(vol * 0.7, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  o.connect(g2).connect(panner); o.start(t); o.stop(t + 0.14);
+}
+function playSteps() {
+  initAudio();
+  if (panner) panner.disconnect();
+  panner = ctx.createPanner();
+  panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 2; panner.rolloffFactor = 1;
+  const x = Math.sin(S.target * D2R) * S.dist, z = -Math.cos(S.target * D2R) * S.dist;
+  if (panner.positionX) { panner.positionX.value = x; panner.positionY.value = 0; panner.positionZ.value = z; } else panner.setPosition(x, 0, z);
+  panner.connect(master); setListener();
+  const now = ctx.currentTime + 0.05;
+  for (let i = 0; i < S.steps; i++) footstep(now + i * 0.42 + Math.random() * 0.03, 1.4);
+}
+
+/* ---------- game flow ---------- */
+function setStatus(t) { $('status').textContent = t; }
+function hud() {
+  $('sRound').textContent = `${Math.min(S.round, S.total)}/${S.total}`;
+  const r = S.results; $('sScore').textContent = r.reduce((s, x) => s + (x.score || 0), 0); $('sAvg').textContent = r.length ? Math.round(r.reduce((s, x) => s + x.err, 0) / r.length) + '°' : '–';
+}
+function lockPointer() { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+function start() {
+  initAudio();
+  S.total = +$('rounds').value; S.results = []; S.round = 0;
+  S.mode = (document.querySelector('input[name=mode]:checked') || {}).value || 'normal';
+  $('sMode').textContent = MODE[S.mode];
+  $('bReplay').hidden = S.mode !== 'easy';
+  $('scoreWrap').hidden = S.mode !== 'hard';
+  $('intro').hidden = true; $('done').hidden = true;
+  lockPointer(); nextRound();
+}
+function nextRound() {
+  $('reveal').hidden = true; targetMark.visible = false; ansLine.visible = false;
+  if (S.round >= S.total) return finish();
+  S.round++; hud();
+  S.state = 'wait'; setStatus(S.mode === 'easy' ? '잘 들어 보세요…' : S.mode === 'hard' ? `한 번, ${LIMIT}초 안에!` : '딱 한 번, 집중하세요…');
+  S.steps = S.mode === 'easy' ? 6 : S.mode === 'hard' ? 1 : (Math.random() < 0.5 ? 1 : 2);
+  S.startH = S.heading;
+  S.target = S.heading + Math.random() * 360;
+  S.dist = 4 + Math.random() * 8; S.replays = 0;
+  setTimeout(() => { if (S.state !== 'wait') return; S.state = 'listen'; S.t0 = performance.now(); playSteps(); setStatus('소리 나는 쪽으로 돌고 클릭'); $('playBtns').hidden = false; $('timer').hidden = S.mode !== 'hard'; }, S.mode === 'hard' ? 700 + Math.random() * 1300 : 700);
+}
+function replay() { if (S.state !== 'listen' || S.mode !== 'easy') return; S.replays++; playSteps(); }
+function answer(timeout) {
+  if (S.state !== 'listen') return;
+  $('timer').hidden = true;
+  const err = Math.abs(norm(S.heading - S.target));
+  const rel = norm(S.target - S.startH), ans = norm(S.heading - S.startH);
+  const fb = err > 45 && Math.abs(norm(ans - norm(180 - rel))) < 30;
+  const time = (performance.now() - S.t0) / 1000;
+  const score = timeout === true ? 0 : Math.round(100 * Math.max(0, 1 - err / 90) * (0.5 + 0.5 * Math.max(0, 1 - time / LIMIT)));
+  const res = { err, rel, ans, fb, steps: S.steps, time, score, timeout: timeout === true, replays: S.replays };
+  S.results.push(res); S.state = 'reveal'; $('playBtns').hidden = true; setStatus(''); hud();
+  targetMark.position.set(Math.sin(S.target * D2R) * Math.min(S.dist, 11), 0, -Math.cos(S.target * D2R) * Math.min(S.dist, 11)); targetMark.visible = true;
+  ansLine.rotation.y = -S.heading * D2R; ansLine.visible = true;
+  const [g, c] = grade(err);
+  $('rErr').textContent = Math.round(err) + '°'; $('rGrade').textContent = res.timeout ? '시간 초과' : g; $('rGrade').style.color = res.timeout ? 'var(--hit)' : c;
+  const extra = S.mode === 'hard' ? (res.timeout ? ' · 0점' : ` · 반응 ${time.toFixed(2)}초 · ${score}점`) : S.mode === 'normal' ? ` · 발소리 ${S.steps}번` : '';
+  $('rText').textContent = `실제 소리: ${dirWord(rel)} (${Math.round(S.dist)}m)${extra}${fb ? ' · 앞뒤를 헷갈렸어요' : ''}`;
+  $('miniRadar').innerHTML = radar([res], 50, false);
+  $('reveal').hidden = false;
+}
+function finish() {
+  S.state = 'done'; setStatus(''); try { document.exitPointerLock(); } catch (e) {}
+  const r = S.results, avg = r.reduce((s, x) => s + x.err, 0) / r.length;
+  const fbN = r.filter(x => x.fb).length;
+  $('dTitle').textContent = `${MODE[S.mode]} · ${S.mode === 'hard' ? `${r.reduce((s, x) => s + x.score, 0)}점 / ${r.length * 100}점` : `평균 ${Math.round(avg)}° 오차`}`;
+  $('dAvg').textContent = Math.round(avg) + '°';
+  $('dBest').textContent = Math.round(Math.min(...r.map(x => x.err))) + '°';
+  $('dFB').textContent = `${fbN}/${r.length}`;
+  $('dTime').textContent = (r.reduce((s, x) => s + x.time, 0) / r.length).toFixed(1) + '초';
+  const back = r.filter(x => Math.abs(x.rel) > 90), front = r.filter(x => Math.abs(x.rel) <= 90);
+  const m = a => a.length ? a.reduce((s, x) => s + x.err, 0) / a.length : null;
+  const mb = m(back), mf = m(front);
+  const toN = r.filter(x => x.timeout).length;
+  let tip = toN >= 3 ? `${toN}번 시간 초과됐어요. 완벽하게 맞추려고 하기보다 대략적인 방향으로 먼저 빠르게 돌리는 연습을 해 보세요.` : fbN >= 2 ? '앞뒤 구분이 가장 큰 약점이에요. 소리가 나면 고개를 조금 돌려 보세요. 소리가 어느 쪽 귀로 옮겨 가는지 들으면 앞인지 뒤인지 알 수 있어요.'
+    : mb !== null && mf !== null && mb > mf + 15 ? `뒤쪽 소리 오차(${Math.round(mb)}°)가 앞쪽(${Math.round(mf)}°)보다 커요. 뒤쪽 소리를 따로 집중해서 연습해 보세요.`
+    : avg < 15 ? '방향 감각이 아주 좋아요. 라운드 수를 늘려서 꾸준한지 확인해 보세요.'
+    : '대략적인 방향은 잡고 있어요. 소리를 끝까지 듣고 나서 확정하면 오차가 줄어들 거예요.';
+  $('dTip').textContent = tip;
+  $('bigRadar').innerHTML = radar(r, 110, true);
+  $('done').hidden = false; $('playBtns').hidden = true;
+  try { const best = saved.best; if (!best || avg < best) saved.best = avg; localStorage.setItem('sdt', JSON.stringify(saved)); } catch (e) {}
+}
+function radar(list, R, labels) {
+  const p = (a, r) => [Math.sin(a * D2R) * r, -Math.cos(a * D2R) * r].map(v => v.toFixed(1)).join(',');
+  let s = `<circle r="${R}" fill="rgba(233,243,238,.04)" stroke="var(--line)"/><circle r="${R / 2}" fill="none" stroke="var(--line)"/>`;
+  s += `<line x1="0" y1="${-R}" x2="0" y2="${R}" stroke="var(--line)"/><line x1="${-R}" y1="0" x2="${R}" y2="0" stroke="var(--line)"/>`;
+  s += `<path d="M0,${-R - 6} l-5,8 h10z" fill="var(--ink)"/>`;
+  if (labels) s += [['앞', 0], ['오른쪽', 90], ['뒤', 180], ['왼쪽', 270]].map(([t, a]) => { const [x, y] = p(a, R + 14).split(','); return `<text x="${x}" y="${+y + 4}" text-anchor="middle" font-size="11" fill="var(--dim)">${t}</text>`; }).join('');
+  for (const x of list) {
+    s += `<line x1="${p(x.rel, R * .82).split(',')[0]}" y1="${p(x.rel, R * .82).split(',')[1]}" x2="${p(x.ans, R * .82).split(',')[0]}" y2="${p(x.ans, R * .82).split(',')[1]}" stroke="${x.fb ? '#f2c36b' : 'rgba(233,243,238,.35)'}" stroke-width="1.5"/>`;
+    s += `<circle cx="${p(x.rel, R * .82).split(',')[0]}" cy="${p(x.rel, R * .82).split(',')[1]}" r="${labels ? 6 : 7}" fill="var(--hit)"/>`;
+    s += `<circle cx="${p(x.ans, R * .82).split(',')[0]}" cy="${p(x.ans, R * .82).split(',')[1]}" r="${labels ? 4.5 : 5}" fill="var(--you)"/>`;
+  }
+  return s;
+}
+
+/* ---------- input ---------- */
+const turn = d => { S.heading = (S.heading + d + 3600) % 360; };
+const locked = () => document.pointerLockElement === canvas;
+let dragging = false, lastX = 0, moved = 0;
+canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; moved = 0; });
+addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mousemove', e => {
+  if (locked()) turn(e.movementX * S.sens);
+  else if (dragging) { const d = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(d); turn(d * 0.3); }
+});
+canvas.addEventListener('click', () => {
+  if (S.state === 'intro' || S.state === 'done') return;
+  if (!locked() && moved > 6) return;
+  if (!locked()) lockPointer();
+  if (S.state === 'listen') answer(); else if (S.state === 'reveal') nextRound();
+});
+let tX = null;
+canvas.addEventListener('touchstart', e => { tX = e.touches[0].clientX; }, { passive: true });
+canvas.addEventListener('touchmove', e => { const x = e.touches[0].clientX; turn((x - tX) * 0.35); tX = x; }, { passive: true });
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (S.state === 'listen') answer(); else if (S.state === 'reveal') nextRound(); }
+  if (e.key.toLowerCase() === 'r') replay();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.addEventListener('pointerlockchange', () => { if (!locked() && (S.state === 'listen' || S.state === 'wait')) setStatus('화면을 클릭하면 마우스로 돌 수 있어요'); });
+
+$('bStart').onclick = start;
+$('bAgain').onclick = start;
+$('bAnswer').onclick = () => answer();
+$('bReplay').onclick = replay;
+$('sens').oninput = e => { S.sens = +e.target.value; $('sensV').textContent = S.sens.toFixed(2); saved.sens = S.sens; try { localStorage.setItem('sdt', JSON.stringify(saved)); } catch (er) {} };
+$('rounds').oninput = e => { $('roundsV').textContent = e.target.value; };
+$('reveal').onclick = () => { if (S.state === 'reveal') nextRound(); };
+
+/* ---------- loop ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (keys['a'] || keys['arrowleft']) turn(-140 * dt);
+  if (keys['d'] || keys['arrowright']) turn(140 * dt);
+  camera.rotation.y = -S.heading * D2R;
+  camera.rotation.x = -0.06;
+  setListener();
+  if (S.state === 'listen' && S.mode === 'hard') { const left = LIMIT - (now - S.t0) / 1000; $('timerFill').style.width = Math.max(0, left / LIMIT * 100) + '%'; if (left <= 0) answer(true); }
+  towerLight.visible = Math.floor(now / 700) % 2 === 0;
+  if (targetMark.visible) tRing.scale.setScalar(1 + 0.15 * Math.sin(now / 200));
+  const cw = strip.parentElement.clientWidth;
+  strip.style.transform = `translateX(${cw / 2 - (S.heading + 360) * PX}px)`;
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+hud(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
