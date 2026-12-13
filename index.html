@@ -32,6 +32,13 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-u
 .cross::before{left:10px;top:0;width:2px;height:22px}
 .cross::after{top:10px;left:0;height:2px;width:22px}
 .status{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:15px;color:var(--dim);pointer-events:none;white-space:nowrap}
+.edge{position:fixed;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;color:var(--hit);pointer-events:none;animation:pulse .7s ease-in-out infinite alternate}
+.edge.l{left:max(10px,env(safe-area-inset-left,0px))}
+.edge.r{right:max(10px,env(safe-area-inset-right,0px));flex-direction:row-reverse}
+.edge svg{width:42px;height:66px;display:block;filter:drop-shadow(0 0 6px rgba(255,106,85,.6))}
+.edge b{font-size:20px;text-shadow:0 1px 4px #000}
+@keyframes pulse{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.edge{animation:none}}
 .timer{position:fixed;left:50%;top:calc(50% + 66px);width:160px;height:4px;margin-left:-80px;background:var(--line);border-radius:2px;overflow:hidden;pointer-events:none}
 .timer i{display:block;height:100%;width:100%;background:var(--hit)}
 .bottom{position:fixed;left:0;right:0;bottom:0;padding:10px max(4vw,16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;gap:10px;justify-items:center;background:linear-gradient(rgba(8,17,15,0),rgba(8,17,15,.85))}
@@ -91,6 +98,8 @@ button.main:hover{background:#fff}
 <div class="cross"></div>
 <div class="status" id="status"></div>
 <div class="timer" id="timer" hidden><i id="timerFill"></i></div>
+<div class="edge l" id="edgeL" hidden><svg viewBox="0 0 34 54"><path d="M30 4 L6 27 L30 50 Z" fill="currentColor"/></svg><b class="num" id="edgeLv"></b></div>
+<div class="edge r" id="edgeR" hidden><svg viewBox="0 0 34 54"><path d="M4 4 L28 27 L4 50 Z" fill="currentColor"/></svg><b class="num" id="edgeRv"></b></div>
 <footer class="bottom">
   <div class="compass"><div class="strip" id="strip"></div><div class="needle"></div></div>
   <div class="btns" id="playBtns" hidden>
@@ -506,6 +515,14 @@ function frame(now) {
   setListener();
   if (S.state === 'listen' && S.mode === 'hard') { const left = LIMIT - (now - S.t0) / 1000; $('timerFill').style.width = Math.max(0, left / LIMIT * 100) + '%'; if (left <= 0) answer(true); }
   towerLight.visible = Math.floor(now / 700) % 2 === 0;
+  { // off-screen arrow toward the true sound while revealing
+    const showing = S.state === 'reveal' || (S.state === 'paused' && prevState === 'reveal');
+    const rel = norm(S.target - S.heading);
+    const half = Math.atan(Math.tan(camera.fov * D2R / 2) * camera.aspect) / D2R;
+    const off = showing && Math.abs(rel) > half - 4;
+    $('edgeR').hidden = !(off && rel > 0); $('edgeL').hidden = !(off && rel <= 0);
+    if (off) $(rel > 0 ? 'edgeRv' : 'edgeLv').textContent = Math.round(Math.abs(rel)) + '°';
+  }
   if (targetMark.visible) tRing.scale.setScalar(1 + 0.15 * Math.sin(now / 200));
   const cw = strip.parentElement.clientWidth;
   strip.style.transform = `translateX(${cw / 2 - (S.heading + 360) * PX}px)`;
