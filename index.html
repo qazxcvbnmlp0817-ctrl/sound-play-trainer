@@ -23,6 +23,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-u
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 .hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(4vw,16px,env(safe-area-inset-right,0px)) 12px max(4vw,16px,env(safe-area-inset-left,0px));pointer-events:none;background:linear-gradient(rgba(8,17,15,.8),rgba(8,17,15,0))}
 .hud h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:12px}
+.hud .pz{pointer-events:auto;min-height:36px;padding:0 14px;font-size:14px}
 .stats{display:flex;gap:18px;font-size:14px;color:var(--dim)}
 .stats b{display:block;color:var(--ink);font-size:20px;line-height:1.1}
 .cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none}
@@ -78,7 +80,7 @@ button.main:hover{background:#fff}
 <body>
 <canvas id="view"></canvas>
 <header class="hud">
-  <h1>사운드 방향 훈련</h1>
+  <div class="brand"><h1>사운드 방향 훈련</h1><button class="pz" id="bPause" hidden>일시정지</button></div>
   <div class="stats">
     <span>난이도<b id="sMode">보통</b></span>
     <span>라운드<b class="num" id="sRound">0/10</b></span>
@@ -104,7 +106,7 @@ button.main:hover{background:#fff}
     <li><b>헤드폰을 꼭 써 주세요.</b> 스피커로는 방향이 잘 안 느껴져요.</li>
     <li>마우스로 시점 회전, 클릭 또는 Space로 정답 확정</li>
     <li>A·D 또는 ←·→ 키로도 돌 수 있어요. 휴대폰은 화면을 드래그하세요.</li>
-    <li>R: 다시 듣기(쉬움만) · Esc: 마우스 풀기</li>
+    <li>R: 다시 듣기(쉬움만) · Esc: 일시정지, 한 번 더 누르면 난이도 선택</li>
   </ul>
   <div class="seg" role="radiogroup" aria-label="난이도">
     <label><input type="radio" name="mode" value="easy"><b>쉬움</b><span>발소리 6번, 다시 듣기 가능</span></label>
@@ -125,6 +127,13 @@ button.main:hover{background:#fff}
   </div>
 </section>
 
+<section class="card" id="pause" hidden>
+  <h2>일시정지</h2>
+  <p>진행 중이던 라운드는 처음부터 다시 시작해요. 지금까지의 기록은 그대로 남아요.</p>
+  <div class="btns"><button class="main" id="bResume">계속하기</button><button id="bMenu">난이도 선택으로</button></div>
+  <p class="hint" style="margin:14px 0 0">Esc를 한 번 더 누르면 난이도 선택 화면으로 가요.</p>
+</section>
+
 <section class="card" id="done" hidden>
   <h2 id="dTitle">결과</h2>
   <svg class="radar" id="bigRadar" viewBox="-160 -135 320 270"></svg>
@@ -136,7 +145,7 @@ button.main:hover{background:#fff}
     <div>평균 반응 시간<b class="num" id="dTime"></b></div>
   </div>
   <p id="dTip"></p>
-  <button class="main" id="bAgain" style="width:100%">다시 하기</button>
+  <div class="btns"><button class="main" id="bAgain">같은 난이도로 다시</button><button id="bMenu2">난이도 선택</button></div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -351,7 +360,7 @@ function start() {
   $('sMode').textContent = MODE[S.mode];
   $('bReplay').hidden = S.mode !== 'easy';
   $('scoreWrap').hidden = S.mode !== 'hard';
-  $('intro').hidden = true; $('done').hidden = true;
+  $('intro').hidden = true; $('done').hidden = true; $('pause').hidden = true; $('bPause').hidden = false;
   lockPointer(); nextRound();
 }
 function nextRound() {
@@ -386,7 +395,7 @@ function answer(timeout) {
   $('reveal').hidden = false;
 }
 function finish() {
-  S.state = 'done'; setStatus(''); try { document.exitPointerLock(); } catch (e) {}
+  S.state = 'done'; setStatus(''); $('bPause').hidden = true; $('timer').hidden = true; try { document.exitPointerLock(); } catch (e) {}
   const r = S.results, avg = r.reduce((s, x) => s + x.err, 0) / r.length;
   const fbN = r.filter(x => x.fb).length;
   $('dTitle').textContent = `${MODE[S.mode]} · ${S.mode === 'hard' ? `${r.reduce((s, x) => s + x.score, 0)}점 / ${r.length * 100}점` : `평균 ${Math.round(avg)}° 오차`}`;
@@ -421,6 +430,30 @@ function radar(list, R, labels) {
   return s;
 }
 
+/* ---------- pause / quit ---------- */
+let prevState = null;
+function stopSound() { if (panner) { try { panner.disconnect(); } catch (e) {} panner = null; } }
+function pauseGame() {
+  if (!['wait', 'listen', 'reveal'].includes(S.state)) return;
+  prevState = S.state; S.state = 'paused'; stopSound();
+  $('timer').hidden = true; $('playBtns').hidden = true; setStatus('');
+  $('pause').hidden = false;
+  try { document.exitPointerLock(); } catch (e) {}
+}
+function resumeGame() {
+  if (S.state !== 'paused') return;
+  $('pause').hidden = true; lockPointer();
+  if (prevState === 'reveal') { S.state = 'reveal'; return; }
+  S.round--; nextRound();
+}
+function quitToMenu() {
+  S.state = 'intro'; S.round = 0; S.results = []; stopSound();
+  ['pause', 'reveal', 'done', 'timer', 'playBtns', 'bPause'].forEach(id => { $(id).hidden = true; });
+  targetMark.visible = false; ansLine.visible = false; setStatus(''); hud();
+  try { document.exitPointerLock(); } catch (e) {}
+  $('intro').hidden = false;
+}
+
 /* ---------- input ---------- */
 const turn = d => { S.heading = (S.heading + d + 3600) % 360; };
 const locked = () => document.pointerLockElement === canvas;
@@ -432,7 +465,7 @@ addEventListener('mousemove', e => {
   else if (dragging) { const d = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(d); turn(d * 0.3); }
 });
 canvas.addEventListener('click', () => {
-  if (S.state === 'intro' || S.state === 'done') return;
+  if (S.state === 'intro' || S.state === 'done' || S.state === 'paused') return;
   if (!locked() && moved > 6) return;
   if (!locked()) lockPointer();
   if (S.state === 'listen') answer(); else if (S.state === 'reveal') nextRound();
@@ -445,11 +478,16 @@ addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
   if (e.code === 'Space') { e.preventDefault(); if (S.state === 'listen') answer(); else if (S.state === 'reveal') nextRound(); }
   if (e.key.toLowerCase() === 'r') replay();
+  if (e.key === 'Escape') { if (S.state === 'paused') quitToMenu(); else pauseGame(); }
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-document.addEventListener('pointerlockchange', () => { if (!locked() && (S.state === 'listen' || S.state === 'wait')) setStatus('화면을 클릭하면 마우스로 돌 수 있어요'); });
+document.addEventListener('pointerlockchange', () => { if (!locked()) pauseGame(); });
 
 $('bStart').onclick = start;
+$('bResume').onclick = resumeGame;
+$('bMenu').onclick = quitToMenu;
+$('bMenu2').onclick = quitToMenu;
+$('bPause').onclick = pauseGame;
 $('bAgain').onclick = start;
 $('bAnswer').onclick = () => answer();
 $('bReplay').onclick = replay;
